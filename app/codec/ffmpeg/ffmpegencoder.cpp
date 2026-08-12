@@ -55,13 +55,17 @@ QStringList FFmpegEncoder::GetPixelFormatsForCodec(ExportCodec::Codec c) const
   const AVCodec* codec_info = GetEncoder(c, SampleFormat::INVALID);
 
   if (codec_info) {
-    for (int i=0; codec_info->pix_fmts[i]!=-1; i++) {
-      if (FFmpegUtils::ConvertJPEGSpaceToRegularSpace(codec_info->pix_fmts[i]) != codec_info->pix_fmts[i]) {
+    const void *out_configs;
+    int out_num_configs;
+    avcodec_get_supported_config(NULL, codec_info, AV_CODEC_CONFIG_PIX_FORMAT, 0, &out_configs, &out_num_configs);
+    for (int i=0; i<out_num_configs; i++) {
+      AVPixelFormat pix_fmt = static_cast<const AVPixelFormat *>(out_configs)[i];
+      if (FFmpegUtils::ConvertJPEGSpaceToRegularSpace(pix_fmt) != pix_fmt) {
         // This is a deprecated "JPEG" space, skip it
         continue;
       }
 
-      const char* pix_fmt_name = av_get_pix_fmt_name(codec_info->pix_fmts[i]);
+      const char* pix_fmt_name = av_get_pix_fmt_name(pix_fmt);
       pix_fmts.append(pix_fmt_name);
     }
   }
@@ -87,10 +91,13 @@ std::vector<SampleFormat> FFmpegEncoder::GetSampleFormatsForCodec(ExportCodec::C
     };
   } else {
     const AVCodec* codec_info = GetEncoder(c, SampleFormat::INVALID);
-
-    if (codec_info && codec_info->sample_fmts) {
-      for (int i=0; codec_info->sample_fmts[i]!=-1; i++) {
-        SampleFormat this_format = FFmpegUtils::GetNativeSampleFormat(static_cast<AVSampleFormat>(codec_info->sample_fmts[i]));
+    if (codec_info) {
+      const void *out_configs;
+      int out_num_configs;
+      avcodec_get_supported_config(NULL, codec_info, AV_CODEC_CONFIG_SAMPLE_FORMAT, 0, &out_configs, &out_num_configs);
+      for (int i=0; i<out_num_configs; i++) {
+        AVSampleFormat sample_fmt = static_cast<const AVSampleFormat *>(out_configs)[i];
+        SampleFormat this_format = FFmpegUtils::GetNativeSampleFormat(sample_fmt);
         if (this_format != SampleFormat::INVALID) {
           f.push_back(this_format);
         }
